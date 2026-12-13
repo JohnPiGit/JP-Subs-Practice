@@ -55,15 +55,37 @@ function setupTranslationSpoilers() {
 }
 
 /**
- * Build a context-rich system prompt for a specific subtitle line.
+ * Format a single stanza with both Japanese text and English translation.
  */
-function buildLineSystemPrompt(summary, line) {
+function formatStanza(stanza) {
+  return `Japanese: ${stanza.japanese}\nTranslation: ${stanza.translation}`;
+}
+
+/**
+ * Build the system prompt with episode summary, +-5 surrounding stanzas,
+ * and the target stanza.
+ */
+function buildLineSystemPrompt(episodeData, index) {
+  const start = Math.max(0, index - 5);
+  const end = index + 6; // +6 so index + 5 is included
+  const surrounding = episodeData.translations
+    .slice(start, end)
+    .map((stanza, offset) => `[${start + offset + 1}]\n${formatStanza(stanza)}`)
+    .join('\n\n');
+
+  const currentStanza = formatStanza(episodeData.translations[index]);
+
   return [
-    'You are a helpful Japanese language tutor.',
-    `Episode summary: ${summary}`,
-    `Japanese line: ${line.japanese}`,
-    `Reference translation: ${line.translation}`,
-    'Answer the user concisely about the vocabulary, grammar, or nuance of this line.',
+    'The following is some context about a Japanese episode that has been translated to English. The user is practicing their reading comprehension in Japanese and will ask a question about the following stanza.',
+    '',
+    '## Episode Summary',
+    episodeData.summary,
+    '',
+    '## Surrounding Stanzas',
+    surrounding,
+    '',
+    '## Stanza in Question',
+    currentStanza,
   ].join('\n');
 }
 
@@ -121,7 +143,7 @@ function mountLineSubmissionBoxes(episodeData) {
     const line = episodeData.translations[index];
     if (!line) continue;
 
-    const systemPrompt = buildLineSystemPrompt(episodeData.summary, line);
+    const systemPrompt = buildLineSystemPrompt(episodeData, index);
     const chatBox = window.llmer.createSubmissionDiv(systemPrompt, {
       placeholder: 'Ask about this line...',
     });
