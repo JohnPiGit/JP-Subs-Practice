@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .config import STATIC_DIR, resolve_llmer_js
-from .filesystem import Breadcrumb, DirectoryListing, EpisodeData, load_episode_json
+from .filesystem import Breadcrumb, DirectoryListing, EpisodeData, load_episode_json, natural_sort_key
 from .prompt import PromptConfig, find_prompt_toml, load_prompt_config
 from .templates import render_directory_page, render_episode_page
 
@@ -58,7 +58,7 @@ def scan_directory(
     subdirs: list[DirNode] = []
     warnings: list[DirWarning] = []
 
-    entries = sorted(current_dir.iterdir(), key=lambda p: p.name.casefold())
+    entries = sorted(current_dir.iterdir(), key=natural_sort_key)
     for entry in entries:
         if entry.name.startswith(".") or not entry.resolve().is_relative_to(root_resolved):
             continue

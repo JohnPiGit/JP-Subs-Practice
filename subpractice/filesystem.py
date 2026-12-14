@@ -3,10 +3,26 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, unquote
 
+_NAT_SPLIT_RE = re.compile(r"(\d+)")
+
+
+def natural_sort_key(path: Path) -> tuple[tuple[int, int | str], ...]:
+    """Return a sort key comparing embedded numbers numerically and text case-insensitively."""
+    parts: list[tuple[int, int | str]] = []
+    for chunk in _NAT_SPLIT_RE.split(path.name):
+        if not chunk:
+            continue
+        if chunk.isdigit():
+            parts.append((0, int(chunk)))
+            parts.append((1, chunk))  # deterministic tie-break (e.g. '01' before '1')
+        else:
+            parts.append((1, chunk.casefold()))
+    return tuple(parts)
 
 @dataclass(frozen=True, slots=True)
 class Breadcrumb:
@@ -90,7 +106,7 @@ def list_directory(target_dir: Path, current_parts: tuple[str, ...]) -> Director
     subdirs: list[tuple[str, str]] = []
     json_files: list[tuple[str, str]] = []
 
-    entries = sorted(target_dir.iterdir(), key=lambda p: p.name.casefold())
+    entries = sorted(target_dir.iterdir(), key=natural_sort_key)
     for entry in entries:
         if entry.name.startswith("."):
             continue

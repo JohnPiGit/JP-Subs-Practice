@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 import json
+import base64
+import gzip
 from dataclasses import asdict
 
 from .filesystem import Breadcrumb, DirectoryListing, EpisodeData
@@ -87,38 +89,17 @@ def render_directory_page(
     )
 
 
-def render_translation_row(index: int, japanese: str, translation: str) -> str:
-    """Render a single subtitle row with spoiler bar and LLM question slot."""
-    return f"""
-    <section class="line-item" data-line-index="{index}">
-      <div class="line-pair">
-        <div class="japanese-cell">{html.escape(japanese)}</div>
-        <div
-          class="translation-cell"
-          tabindex="0"
-          role="button"
-          aria-expanded="false"
-          aria-label="Toggle translation {index + 1}"
-        >{html.escape(translation)}</div>
-      </div>
-      <div class="llm-mount" data-line-index="{index}"></div>
-    </section>
-    """
-
-
 def render_episode_data_script(episode: EpisodeData, prompt_config: PromptConfig) -> str:
-    """Serialize episode content and prompt settings once for lazy JS evaluation."""
+    """Compress episode payload with deterministic gzip+base64 for client-side rendering."""
     payload = {
         "promptConfig": prompt_config.to_client_dict(),
         "summary": episode.summary,
         "translations": [asdict(line) for line in episode.translations],
     }
-    safe_json = (
-        json.dumps(payload, ensure_ascii=False)
-        .replace("</", "<\\/")
-        .replace("<!--", "\\u003c!--")
-    )
-    return f'<script id="episode-data" type="application/json">{safe_json}</script>'
+    raw_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    compressed = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
+    encoded = base64.b64encode(compressed).decode("ascii")
+    return f'<script id="episode-data" type="application/gzip+base64">{encoded}</script>'
 
 
 def render_episode_page(
@@ -128,20 +109,14 @@ def render_episode_page(
     *,
     static_prefix: str = "/__static__",
 ) -> str:
-    """Render the translation practice page for a single .json file."""
-    rows_html = "".join(
-        render_translation_row(idx, line.japanese, line.translation)
-        for idx, line in enumerate(episode.translations)
-    )
+    """Render the lightweight episode shell; summary and lines are populated by practice.js."""
     body_html = f"""
     <div id="config-mount"></div>
     <details class="summary-dropdown">
       <summary tabindex="-1">Episode Summary</summary>
-      <p class="summary-text">{html.escape(episode.summary)}</p>
+      <p class="summary-text"></p>
     </details>
-    <div class="translations-list">
-      {rows_html}
-    </div>
+    <div class="translations-list"></div>
     <div id="toast" class="hidden"></div>
     {render_episode_data_script(episode, prompt_config)}
     """
