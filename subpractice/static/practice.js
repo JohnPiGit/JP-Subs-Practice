@@ -55,41 +55,6 @@ function setupTranslationSpoilers() {
 }
 
 /**
- * Format a single stanza with both Japanese text and English translation.
- */
-function formatStanza(stanza) {
-  return `Japanese: ${stanza.japanese}\nTranslation: ${stanza.translation}`;
-}
-
-/**
- * Build the system prompt with episode summary, +-5 surrounding stanzas,
- * and the target stanza.
- */
-function buildLineSystemPrompt(episodeData, index) {
-  const start = Math.max(0, index - 5);
-  const end = index + 6; // +6 so index + 5 is included
-  const surrounding = episodeData.translations
-    .slice(start, end)
-    .map((stanza, offset) => `[${start + offset + 1}]\n${formatStanza(stanza)}`)
-    .join('\n\n');
-
-  const currentStanza = formatStanza(episodeData.translations[index]);
-
-  return [
-    'The following is some context about a Japanese episode that has been translated to English. The user is practicing their reading comprehension in Japanese and will ask a question about the following stanza.',
-    '',
-    '## Episode Summary',
-    episodeData.summary,
-    '',
-    '## Surrounding Stanzas',
-    surrounding,
-    '',
-    '## Stanza in Question',
-    currentStanza,
-  ].join('\n');
-}
-
-/**
  * Wrap llmer's chat history inside a collapsible dropdown that opens on submission.
  */
 function attachResponseDropdown(submissionEl) {
@@ -140,10 +105,9 @@ function mountLineSubmissionBoxes(episodeData) {
   const mounts = document.querySelectorAll('.llm-mount');
   for (const mount of mounts) {
     const index = Number(mount.dataset.lineIndex);
-    const line = episodeData.translations[index];
-    if (!line) continue;
+    const systemPrompt = episodeData.prompts[index];
+    if (typeof systemPrompt !== 'string') continue;
 
-    const systemPrompt = buildLineSystemPrompt(episodeData, index);
     const chatBox = window.llmer.createSubmissionDiv(systemPrompt, {
       placeholder: 'Ask about this line...',
     });

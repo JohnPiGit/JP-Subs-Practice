@@ -112,7 +112,10 @@ class SubPracticeHandler(BaseHTTPRequestHandler):
             self._send_error_html(HTTPStatus.BAD_REQUEST, f"Invalid episode JSON: {exc}")
             return
 
-        self._send_html(HTTPStatus.OK, render_episode_page(breadcrumbs, episode))
+        self._send_html(
+                    HTTPStatus.OK,
+                    render_episode_page(breadcrumbs, episode, self.config.prompt_config),
+                )
 
     def _send_html(self, status: HTTPStatus, body: str) -> None:
         """Send an HTML UTF-8 response."""

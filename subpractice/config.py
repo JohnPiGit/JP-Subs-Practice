@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from .prompt import PromptConfig
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -14,6 +15,7 @@ class ServerConfig:
     """Runtime configuration for the translation practice web server."""
 
     root_dir: Path
+    prompt_config: PromptConfig
     host: str = "127.0.0.1"
     port: int = 8000
     llmer_js_path: Path | None = None

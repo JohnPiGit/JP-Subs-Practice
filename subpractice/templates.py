@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import html
 import json
-from dataclasses import asdict
 
 from .filesystem import Breadcrumb, DirectoryListing, EpisodeData
+from .prompt import PromptConfig, build_episode_prompts
 
 
 def render_breadcrumbs(breadcrumbs: list[Breadcrumb], *, focusable: bool) -> str:
@@ -100,19 +100,21 @@ def render_translation_row(index: int, japanese: str, translation: str) -> str:
     """
 
 
-def render_episode_data_script(episode: EpisodeData) -> str:
-    """Serialize episode summary and lines safely for practice.js."""
-    payload = {
-        "summary": episode.summary,
-        "translations": [asdict(line) for line in episode.translations],
-    }
-    safe_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "\\u003c!--")
+def render_episode_data_script(episode: EpisodeData, prompt_config: PromptConfig) -> str:
+    """Serialize pre-rendered per-line system prompts safely for practice.js."""
+    payload = {"prompts": build_episode_prompts(prompt_config, episode)}
+    safe_json = (
+        json.dumps(payload, ensure_ascii=False)
+        .replace("</", "<\\/")
+        .replace("<!--", "\\u003c!--")
+    )
     return f'<script id="episode-data" type="application/json">{safe_json}</script>'
 
 
 def render_episode_page(
     breadcrumbs: list[Breadcrumb],
     episode: EpisodeData,
+    prompt_config: PromptConfig,
 ) -> str:
     """Render the translation practice page for a single .json file."""
     rows_html = "".join(
@@ -129,7 +131,7 @@ def render_episode_page(
       {rows_html}
     </div>
     <div id="toast" class="hidden"></div>
-    {render_episode_data_script(episode)}
+    {render_episode_data_script(episode, prompt_config)}
     """
     scripts = (
         '<script src="/__static__/llmer.js"></script>\n'

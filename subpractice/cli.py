@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tomllib
 from pathlib import Path
 
 from .config import ServerConfig, resolve_llmer_js
+from .prompt import find_prompt_toml, load_prompt_config
 from .server import create_server
 
 
@@ -61,8 +63,15 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
 
+    try:
+        prompt_config = load_prompt_config(find_prompt_toml())
+    except (FileNotFoundError, tomllib.TOMLDecodeError, ValueError) as exc:
+        print(f"Error loading system_prompt.toml: {exc}", file=sys.stderr)
+        return 1
+
     config = ServerConfig(
         root_dir=root_dir,
+        prompt_config=prompt_config,
         host=args.host,
         port=args.port,
         llmer_js_path=llmer_path,

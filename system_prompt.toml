@@ -1,0 +1,33 @@
+# Tunable settings and template for the per-line LLM system prompt.
+# Restart the server after editing this file for changes to take effect.
+
+# Number of stanzas to include before and after the current line.
+surrounding_before = 5
+surrounding_after = 5
+include_current_in_surrounding = true
+
+# Template used to format each individual stanza.
+# Available placeholders: {line_number}, {japanese}, {translation}
+stanza_template = '''[{line_number}]
+Japanese: {japanese}
+Translation: {translation}'''
+
+# Main system prompt template.
+# Available placeholders:
+#   {summary}             - Episode summary
+#   {surrounding}         - Surrounding stanzas formatted with stanza_template
+#   {current_stanza}      - Current stanza formatted with stanza_template
+#   {current_japanese}    - Raw Japanese text of the current stanza
+#   {current_translation} - Raw English translation of the current stanza
+#   {line_number}         - 1-based index of the current stanza
+#   {total_lines}         - Total number of stanzas in the episode
+template = '''The following is some context about a Japanese episode that has been translated to English. The user is practicing their reading comprehension in Japanese and will ask a question about the following stanza.
+
+## Episode Summary
+{summary}
+
+## Surrounding Stanzas
+{surrounding}
+
+## Stanza in Question
+{current_stanza}'''
