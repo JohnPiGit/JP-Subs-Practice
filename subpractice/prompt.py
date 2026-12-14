@@ -1,13 +1,10 @@
-"""System prompt TOML loading and per-line template rendering."""
+"""System prompt TOML loading and validation."""
 
 from __future__ import annotations
 
-import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-
-from .filesystem import EpisodeData, TranslationLine
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +16,16 @@ class PromptConfig:
     include_current_in_surrounding: bool
     stanza_template: str
     template: str
+
+    def to_client_dict(self) -> dict[str, int | bool | str]:
+        """Serialize prompt settings for client-side lazy evaluation."""
+        return {
+            "surroundingBefore": self.surrounding_before,
+            "surroundingAfter": self.surrounding_after,
+            "includeCurrentInSurrounding": self.include_current_in_surrounding,
+            "stanzaTemplate": self.stanza_template,
+            "template": self.template,
+        }
 
 
 def find_prompt_toml() -> Path:
@@ -66,66 +73,3 @@ def load_prompt_config(toml_path: Path) -> PromptConfig:
         stanza_template=_require_str(raw, "stanza_template"),
         template=_require_str(raw, "template"),
     )
-
-
-def render_placeholders(template: str, values: dict[str, str]) -> str:
-    """Substitute known `{key}` tokens in a single pass without touching other braces."""
-    if not values:
-        return template
-    pattern = re.compile("|".join(re.escape(f"{{{key}}}") for key in values))
-    return pattern.sub(lambda match: values[match.group(0)[1:-1]], template)
-
-
-def format_stanza(config: PromptConfig, line: TranslationLine, line_number: int) -> str:
-    """Format a single stanza using `stanza_template`."""
-    return render_placeholders(
-        config.stanza_template,
-        {
-            "line_number": str(line_number),
-            "japanese": line.japanese,
-            "translation": line.translation,
-        },
-    )
-
-
-def build_surrounding_text(
-    config: PromptConfig,
-    lines: list[TranslationLine],
-    index: int,
-) -> str:
-    """Format the +-window of stanzas around `index`."""
-    start = max(0, index - config.surrounding_before)
-    end = index + config.surrounding_after + 1
-
-    parts: list[str] = []
-    for offset, line in enumerate(lines[start:end]):
-        pos = start + offset
-        if pos == index and not config.include_current_in_surrounding:
-            continue
-        parts.append(format_stanza(config, line, pos + 1))
-    return "\n\n".join(parts)
-
-
-def build_line_prompt(config: PromptConfig, episode: EpisodeData, index: int) -> str:
-    """Render the full system prompt for a single subtitle index."""
-    current = episode.translations[index]
-    return render_placeholders(
-        config.template,
-        {
-            "summary": episode.summary,
-            "surrounding": build_surrounding_text(config, episode.translations, index),
-            "current_stanza": format_stanza(config, current, index + 1),
-            "current_japanese": current.japanese,
-            "current_translation": current.translation,
-            "line_number": str(index + 1),
-            "total_lines": str(len(episode.translations)),
-        },
-    )
-
-
-def build_episode_prompts(config: PromptConfig, episode: EpisodeData) -> list[str]:
-    """Render system prompts for every stanza in an episode."""
-    return [
-        build_line_prompt(config, episode, idx)
-        for idx in range(len(episode.translations))
-    ]

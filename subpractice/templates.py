@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import html
 import json
+from dataclasses import asdict
 
 from .filesystem import Breadcrumb, DirectoryListing, EpisodeData
-from .prompt import PromptConfig, build_episode_prompts
+from .prompt import PromptConfig
 
 
 def render_breadcrumbs(breadcrumbs: list[Breadcrumb], *, focusable: bool) -> str:
@@ -26,16 +27,18 @@ def render_layout(
     body_html: str,
     breadcrumbs_focusable: bool = True,
     extra_scripts: str = "",
+    static_prefix: str = "/__static__",
 ) -> str:
     """Wrap page content with top and bottom breadcrumb navigation."""
     nav_html = render_breadcrumbs(breadcrumbs, focusable=breadcrumbs_focusable)
+    css_url = f"{html.escape(static_prefix, quote=True)}/styles.css"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{html.escape(title)}</title>
-  <link rel="stylesheet" href="/__static__/styles.css">
+  <link rel="stylesheet" href="{css_url}">
 </head>
 <body>
   <header class="path-bar path-bar-top">
@@ -56,6 +59,8 @@ def render_layout(
 def render_directory_page(
     breadcrumbs: list[Breadcrumb],
     listing: DirectoryListing,
+    *,
+    static_prefix: str = "/__static__",
 ) -> str:
     """Render a directory listing showing subdirectories and .json files."""
     dir_items = "".join(
@@ -78,6 +83,7 @@ def render_directory_page(
         breadcrumbs=breadcrumbs,
         body_html=list_html,
         breadcrumbs_focusable=True,
+        static_prefix=static_prefix,
     )
 
 
@@ -101,8 +107,12 @@ def render_translation_row(index: int, japanese: str, translation: str) -> str:
 
 
 def render_episode_data_script(episode: EpisodeData, prompt_config: PromptConfig) -> str:
-    """Serialize pre-rendered per-line system prompts safely for practice.js."""
-    payload = {"prompts": build_episode_prompts(prompt_config, episode)}
+    """Serialize episode content and prompt settings once for lazy JS evaluation."""
+    payload = {
+        "promptConfig": prompt_config.to_client_dict(),
+        "summary": episode.summary,
+        "translations": [asdict(line) for line in episode.translations],
+    }
     safe_json = (
         json.dumps(payload, ensure_ascii=False)
         .replace("</", "<\\/")
@@ -115,6 +125,8 @@ def render_episode_page(
     breadcrumbs: list[Breadcrumb],
     episode: EpisodeData,
     prompt_config: PromptConfig,
+    *,
+    static_prefix: str = "/__static__",
 ) -> str:
     """Render the translation practice page for a single .json file."""
     rows_html = "".join(
@@ -133,9 +145,10 @@ def render_episode_page(
     <div id="toast" class="hidden"></div>
     {render_episode_data_script(episode, prompt_config)}
     """
+    safe_prefix = html.escape(static_prefix, quote=True)
     scripts = (
-        '<script src="/__static__/llmer.js"></script>\n'
-        '  <script src="/__static__/practice.js"></script>'
+        f'<script src="{safe_prefix}/llmer.js"></script>\n'
+        f'  <script src="{safe_prefix}/practice.js"></script>'
     )
     title = "/".join(crumb.label for crumb in breadcrumbs)
     return render_layout(
@@ -144,17 +157,24 @@ def render_episode_page(
         body_html=body_html,
         breadcrumbs_focusable=False,
         extra_scripts=scripts,
+        static_prefix=static_prefix,
     )
 
 
-def render_error_page(status_code: int, message: str) -> str:
+def render_error_page(
+    status_code: int,
+    message: str,
+    *,
+    static_prefix: str = "/__static__",
+) -> str:
     """Render a minimal error page."""
+    css_url = f"{html.escape(static_prefix, quote=True)}/styles.css"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>Error {status_code}</title>
-  <link rel="stylesheet" href="/__static__/styles.css">
+  <link rel="stylesheet" href="{css_url}">
 </head>
 <body>
   <main class="content">

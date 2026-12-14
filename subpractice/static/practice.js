@@ -55,6 +55,62 @@ function setupTranslationSpoilers() {
 }
 
 /**
+ * Replace known `{key}` placeholders in a single pass without touching other braces.
+ */
+function renderPlaceholders(template, values) {
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match
+  );
+}
+
+/**
+ * Format a single stanza using stanzaTemplate from system_prompt.toml.
+ */
+function formatStanza(promptConfig, stanza, lineNumber) {
+  return renderPlaceholders(promptConfig.stanzaTemplate, {
+    line_number: String(lineNumber),
+    japanese: stanza.japanese,
+    translation: stanza.translation,
+  });
+}
+
+/**
+ * Format the +-window of stanzas around `index`.
+ */
+function buildSurroundingText(promptConfig, translations, index) {
+  const start = Math.max(0, index - promptConfig.surroundingBefore);
+  const end = index + promptConfig.surroundingAfter + 1;
+  const slice = translations.slice(start, end);
+
+  const parts = [];
+  for (let offset = 0; offset < slice.length; offset += 1) {
+    const pos = start + offset;
+    if (pos === index && !promptConfig.includeCurrentInSurrounding) {
+      continue;
+    }
+    parts.push(formatStanza(promptConfig, slice[offset], pos + 1));
+  }
+  return parts.join('\n\n');
+}
+
+/**
+ * Build the system prompt lazily for a specific subtitle index.
+ */
+function buildLinePrompt(episodeData, index) {
+  const { promptConfig, summary, translations } = episodeData;
+  const current = translations[index];
+  return renderPlaceholders(promptConfig.template, {
+    summary,
+    surrounding: buildSurroundingText(promptConfig, translations, index),
+    current_stanza: formatStanza(promptConfig, current, index + 1),
+    current_japanese: current.japanese,
+    current_translation: current.translation,
+    line_number: String(index + 1),
+    total_lines: String(translations.length),
+  });
+}
+
+/**
  * Wrap llmer's chat history inside a collapsible dropdown that opens on submission.
  */
 function attachResponseDropdown(submissionEl) {
@@ -105,12 +161,12 @@ function mountLineSubmissionBoxes(episodeData) {
   const mounts = document.querySelectorAll('.llm-mount');
   for (const mount of mounts) {
     const index = Number(mount.dataset.lineIndex);
-    const systemPrompt = episodeData.prompts[index];
-    if (typeof systemPrompt !== 'string') continue;
+    if (!episodeData.translations[index]) continue;
 
-    const chatBox = window.llmer.createSubmissionDiv(systemPrompt, {
-      placeholder: 'Ask about this line...',
-    });
+    const chatBox = window.llmer.createSubmissionDiv(
+      () => buildLinePrompt(episodeData, index),
+      { placeholder: 'Ask about this line...' }
+    );
 
     attachResponseDropdown(chatBox.el);
     mount.appendChild(chatBox.el);
