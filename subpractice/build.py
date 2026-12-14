@@ -118,24 +118,22 @@ def count_tree(node: DirNode) -> tuple[int, int]:
     return dirs, episodes
 
 
+def format_dir_label(node: DirNode) -> str:
+    """Format a directory label with its direct .json count if non-zero."""
+    if not node.episodes:
+        return f"{node.name}/"
+    return f"{node.name}/ ({len(node.episodes)} .json)"
+
+
 def format_tree_lines(node: DirNode, prefix: str = "", *, is_root: bool = True) -> list[str]:
-    """Render an ASCII tree preview of all directories and .json files to publish."""
-    lines = [f"{node.name}/"] if is_root else []
-    children: list[tuple[DirNode | EpisodeFile, bool]] = [
-        *((sub, True) for sub in node.subdirs),
-        *((ep, False) for ep in node.episodes),
-    ]
-    for idx, (child, is_dir) in enumerate(children):
-        is_last = idx == len(children) - 1
+    """Render an ASCII tree preview of directories to publish (without listing files)."""
+    lines = [format_dir_label(node)] if is_root else []
+    for idx, sub in enumerate(node.subdirs):
+        is_last = idx == len(node.subdirs) - 1
         connector = "`-- " if is_last else "|-- "
-        if is_dir:
-            assert isinstance(child, DirNode)
-            lines.append(f"{prefix}{connector}{child.name}/")
-            child_prefix = prefix + ("    " if is_last else "|   ")
-            lines.extend(format_tree_lines(child, child_prefix, is_root=False))
-        else:
-            assert isinstance(child, EpisodeFile)
-            lines.append(f"{prefix}{connector}{child.name}")
+        lines.append(f"{prefix}{connector}{format_dir_label(sub)}")
+        child_prefix = prefix + ("    " if is_last else "|   ")
+        lines.extend(format_tree_lines(sub, child_prefix, is_root=False))
     return lines
 
 
