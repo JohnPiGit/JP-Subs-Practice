@@ -21,7 +21,7 @@ Translation: {translation}'''
 #   {current_translation} - Raw English translation of the current stanza
 #   {line_number}         - 1-based index of the current stanza
 #   {total_lines}         - Total number of stanzas in the episode
-template = '''The following is some context about a Japanese episode that has been translated to English. The user is practicing their reading comprehension in Japanese and will ask a question about the following stanza.
+template = '''The following is some context about a Japanese episode that has been translated to English. The user is practicing their reading comprehension in Japanese and will ask a question about the following stanza (there are {total_lines} stanzas in total).
 
 ## Episode Summary
 {summary}
